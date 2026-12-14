@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f2">
+  <title>Wordle — Daily Word Puzzle</title>
+  <style>
+    :root { color-scheme: light; --ink:#202124; --muted:#777a80; --line:#d3d6da; --absent:#787c7e; --present:#c9a62c; --correct:#6aaa64; --paper:#f7f6f2; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:var(--paper); color:var(--ink); font:16px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    .app { width:min(100% - 28px, 500px); margin:0 auto; }
+    header { height:62px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #deddd8; }
+    h1 { margin:0; font-family:Georgia,serif; font-size:26px; letter-spacing:.04em; }
+    .icon-btn { width:38px;height:38px;border:0;border-radius:50%;background:transparent;color:var(--ink);font-size:21px;cursor:pointer; }
+    .icon-btn:hover { background:#e9e8e2; }
+    .top-actions { display:flex; gap:4px; }
+    .subtitle { margin:15px 0 9px; text-align:center; color:var(--muted); font-size:13px; }
+    .return-link { display:table; margin:0 auto 12px; padding:6px 12px; border:1px solid var(--line); border-radius:999px; color:#49654b; font-size:12px; font-weight:700; text-decoration:none; transition:background .15s ease,border-color .15s ease; }
+    .return-link:hover { background:#e9efe5; border-color:#b7c6b2; }
+    #message { min-height:29px; text-align:center; font-weight:700; font-size:14px; }
+    .board { display:grid; grid-template-rows:repeat(6,1fr); gap:5px; width:min(100%,340px); aspect-ratio:5/6; margin:3px auto 18px; }
+    .row { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; }
+    .tile { display:grid; place-items:center; border:2px solid var(--line); font-size:clamp(22px,7vw,31px); font-weight:800; text-transform:uppercase; user-select:none; }
+    .tile.filled { border-color:#878a8c; animation:pop .08s ease-out; }
+    .tile.reveal { color:white; border-color:var(--color); background:var(--color); animation:flip .48s ease forwards; }
+    .tile.shake { animation:shake .28s ease-in-out; }
+    @keyframes pop { 50% { transform:scale(1.08); } }
+    @keyframes flip { 0%{transform:rotateX(0)} 45%{transform:rotateX(90deg)} 55%{transform:rotateX(90deg)} 100%{transform:rotateX(0)} }
+    @keyframes shake { 25%,75%{transform:translateX(-5px)} 50%{transform:translateX(5px)} }
+    .keyboard { display:grid; gap:7px; margin:0 auto 18px; width:100%; }
+    .key-row { display:flex; justify-content:center; gap:5px; }
+    .key { height:53px; flex:1; max-width:43px; padding:0; border:0; border-radius:5px; background:#d3d6da; color:var(--ink); font:700 14px system-ui,sans-serif; cursor:pointer; touch-action:manipulation; }
+    .key.wide { max-width:66px; flex:1.45; font-size:11px; }
+    .key:hover { filter:brightness(.94); }
+    .key[data-state="absent"], .key[data-state="present"], .key[data-state="correct"] { color:white; }
+    .key[data-state="absent"] { background:var(--absent); } .key[data-state="present"] { background:var(--present); } .key[data-state="correct"] { background:var(--correct); }
+    footer { padding:4px 0 18px; color:var(--muted); text-align:center; font-size:11px; }
+    dialog { width:min(92vw,390px); border:0; border-radius:12px; padding:24px; color:var(--ink); box-shadow:0 12px 50px #0003; }
+    dialog::backdrop { background:#17171788; }
+    dialog h2 { margin:0 0 10px; font:700 23px Georgia,serif; }
+    dialog p { margin:8px 0; font-size:14px; }
+    .example { display:flex; gap:4px; margin:15px 0; }
+    .example span { width:38px;height:38px;display:grid;place-items:center;border:2px solid var(--line);font-weight:800; }
+    .example .g { background:var(--correct);border-color:var(--correct);color:white; } .example .y { background:var(--present);border-color:var(--present);color:white; }
+    .dialog-close { position:absolute;right:12px;top:12px;border:0;background:transparent;font-size:22px;cursor:pointer; }
+    @media(max-height:720px) { .board { width:min(100%,290px); margin-bottom:12px; } .key { height:46px; } .subtitle { margin-top:9px; } }
+    @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms!important; } }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <button class="icon-btn" id="help" aria-label="How to play">ⓘ</button>
+      <h1>WORDLE</h1>
+      <div class="top-actions"><button class="icon-btn" id="new-game" aria-label="New game">↻</button></div>
+    </header>
+    <p class="subtitle">Guess the five-letter word in six tries.</p>
+    <a class="return-link" href="soccer_scratch.html">← Return to Soccer Tactics &amp; Stats</a>
+    <div id="message" role="status" aria-live="polite"></div>
+    <section class="board" id="board" role="grid" aria-label="Wordle board"></section>
+    <section class="keyboard" id="keyboard" aria-label="On-screen keyboard"></section>
+    <footer>Press Enter to submit · Backspace to erase</footer>
+  </main>
+  <dialog id="instructions">
+    <button class="dialog-close" aria-label="Close">×</button>
+    <h2>How to play</h2>
+    <p>Guess the word in 6 tries. Each guess must be a valid five-letter word.</p>
+    <div class="example"><span class="g">W</span><span>E</span><span>A</span><span>R</span><span>Y</span></div>
+    <p><b>W</b> is in the word and in the correct spot.</p>
+    <div class="example"><span>P</span><span class="y">I</span><span>L</span><span>L</span><span>S</span></div>
+    <p><b>I</b> is in the word but in the wrong spot.</p>
+    <p>Letters not highlighted are not in the word.</p>
+  </dialog>
+  <script>
+    (() => {
+      const words = ['APPLE','BRAVE','CHARM','DREAM','EAGER','FLAME','GRACE','HOUSE','IDEAL','JUICE','KNIFE','LEMON','MIGHT','NOBLE','OCEAN','PLANT','QUIET','ROBIN','STONE','TRAIL','UNDER','VIVID','WATER','YOUNG','ZEBRA','BLISS','CLOUD','DANCE','EARTH','FROST','GIANT','HEART','IMAGE','JOKER','LIGHT','MONEY','NIGHT','OTHER','PEACE','QUICK','RIVER','SMILE','TIGER','UNITY','VOICE','WORLD','YEARN','ADORE','BREAD','CROWN','FIELD','GRAPE','MAGIC','NURSE','PILOT','RADIO','SHEEP','TABLE','WRITE','YACHT'];
+      const answer = words[Math.floor(Math.random() * words.length)];
+      const board = document.querySelector('#board'), keyboard = document.querySelector('#keyboard'), message = document.querySelector('#message');
+      const rows = [], keys = new Map(); let row = 0, col = 0, ended = false, busy = false;
+      for (let r=0;r<6;r++) { const line=document.createElement('div'); line.className='row'; line.setAttribute('role','row'); rows.push([]); for(let c=0;c<5;c++){const tile=document.createElement('div');tile.className='tile';tile.setAttribute('role','gridcell');line.append(tile);rows[r].push(tile);} board.append(line); }
+      ['QWERTYUIOP','ASDFGHJKL','ZXCVBNM'].forEach((letters,index)=>{const line=document.createElement('div');line.className='key-row';if(index===2) addKey(line,'ENTER','wide');for(const ch of letters)addKey(line,ch);if(index===2)addKey(line,'⌫','wide');keyboard.append(line);});
+      function addKey(parent,label,extra=''){const button=document.createElement('button');button.className='key '+extra;button.textContent=label;button.setAttribute('aria-label',label==='⌫'?'Backspace':label);button.addEventListener('click',()=>label==='ENTER'?submit():label==='⌫'?erase():type(label));parent.append(button);if(label.length===1)keys.set(label,button);}
+      function say(text){message.textContent=text;}
+      function type(letter){if(ended||busy||col>=5)return;const tile=rows[row][col++];tile.textContent=letter;tile.classList.add('filled');}
+      function erase(){if(ended||busy||col===0)return;const tile=rows[row][--col];tile.textContent='';tile.classList.remove('filled');}
+      function submit(){if(ended||busy)return;if(col<5){say('Not enough letters');shake();return;}const guess=rows[row].map(t=>t.textContent).join('');say('');busy=true;const result=Array(5).fill('absent'), remaining={};for(let i=0;i<5;i++){if(guess[i]===answer[i])result[i]='correct';else remaining[answer[i]]=(remaining[answer[i]]||0)+1;}for(let i=0;i<5;i++){if(result[i]==='correct')continue;if(remaining[guess[i]]){result[i]='present';remaining[guess[i]]--;}}
+        const submittedRow=row;
+        result.forEach((state,i)=>{setTimeout(()=>{const tile=rows[submittedRow][i];tile.style.setProperty('--color',`var(--${state})`);tile.classList.add('reveal');const key=keys.get(guess[i]);const rank={absent:1,present:2,correct:3};if(!key.dataset.state||rank[state]>rank[key.dataset.state])key.dataset.state=state;},i*220);});
+        setTimeout(()=>{if(guess===answer){ended=true;say('Brilliant! You got it.');}else if(submittedRow===5){ended=true;say(`The word was ${answer}.`);}else{row=submittedRow+1;col=0;busy=false;say('');}},5*220+520);
+      }
+      function shake(){const line=board.children[row];line.classList.remove('shake');void line.offsetWidth;line.classList.add('shake');}
+      document.addEventListener('keydown',event=>{if(event.ctrlKey||event.metaKey||event.altKey)return;if(event.key==='Enter'){event.preventDefault();submit();}else if(event.key==='Backspace'){event.preventDefault();erase();}else if(/^[a-z]$/i.test(event.key)){type(event.key.toUpperCase());}});
+      document.querySelector('#help').addEventListener('click',()=>document.querySelector('#instructions').showModal());
+      document.querySelector('.dialog-close').addEventListener('click',()=>document.querySelector('#instructions').close());
+      document.querySelector('#new-game').addEventListener('click',()=>location.reload());
+    })();
+  </script>
+</body>
+</html>
